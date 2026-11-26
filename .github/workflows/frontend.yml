@@ -42,6 +42,25 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # Without these the deploy fails late, or worse, the site ships unable to reach Supabase.
+      - name: Check deploy settings
+        if: github.event_name != 'pull_request'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          HAS_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+        run: |
+          missing=""
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY SUPABASE_PROJECT_REF; do
+            [ -n "${!name}" ] || missing="$missing $name (variable),"
+          done
+          [ "$HAS_ACCESS_TOKEN" = "true" ] || missing="$missing SUPABASE_ACCESS_TOKEN (secret),"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing deploy settings::Add under Settings → Secrets and variables → Actions:${missing%,}"
+            exit 1
+          fi
+
       - run: npm ci
 
       - name: Type-check
