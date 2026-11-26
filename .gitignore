@@ -1,2 +1,4 @@
 .env
 db.sqlite3
+# Supabase CLI cache
+supabase/.temp/

@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  --color-council: #4a2e5f;
+  --color-council-deep: #2c1b3a;
+  --color-council-soft: #eee8f3;
+  --color-hatch: #c3c1c8;
+  --color-paper: #faf9fb;
+  --color-ink: #1f1828;
+  --color-muted: #6e6578;
+  --color-laurel: #b8912a;
+  --color-danger: #a3263b;
+  --color-success: #2e6b4a;
+
+  --font-display: "Marcellus", "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+
+  --text-display: 4.25rem;
+  --text-display--line-height: 1.02;
+  --text-title: 2.75rem;
+  --text-title--line-height: 1.1;
+
+  --ease-crest: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-council);
+    color: white;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-laurel);
+    outline-offset: 3px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  [dir="rtl"] {
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  /* The diagonal stripes from the right half of the DLC crest. */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--hatch-color, var(--color-hatch)) 0 5px,
+      transparent 5px 13px
+    );
+  }
+
+  .field-input {
+    @apply w-full rounded-md border border-ink/15 bg-white px-3.5 py-2.5 text-base text-ink shadow-[inset_0_1px_0_rgb(0_0_0/0.03)] transition-colors placeholder:text-muted/60 focus:border-council focus:outline-none focus:ring-2 focus:ring-council/20 disabled:bg-ink/5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
