@@ -103,9 +103,35 @@ One-time setup in the GitHub repository:
 3. Settings → Secrets and variables → Actions → **Secrets**:
    - `SUPABASE_ACCESS_TOKEN`: a personal access token from supabase.com/dashboard/account/tokens
 
-Until a custom domain is set the site is served at `https://<owner>.github.io/<repository>/`;
-the workflow builds for that sub-path automatically. To use your own domain, add it under
-Settings → Pages → Custom domain and point the domain's DNS at GitHub; the next run builds for `/`.
+The workflow builds for whatever address GitHub Pages reports: `https://hadihaith.github.io/DLCwebsite/`
+until a custom domain is set, the domain root afterwards. Fixed pages (`/members`, `/deans-list`…)
+are copied into their own folders so they return 200; other paths fall back to `404.html`.
+
+### Custom domain: www.dlccba.app behind Cloudflare
+
+`.app` domains only work over HTTPS (browsers enforce it), which Cloudflare's proxy provides.
+
+1. **Verify the domain on GitHub** so nobody else can point it at their Pages site:
+   github.com/settings/pages → Add a domain → `dlccba.app`, then add the `TXT` record it shows
+   in Cloudflare DNS and click Verify.
+2. **Point DNS at GitHub Pages** in Cloudflare → DNS → Records, all **Proxied** (orange cloud):
+   | Type | Name | Content |
+   |---|---|---|
+   | CNAME | `www` | `hadihaith.github.io` |
+   | A | `@` | `185.199.108.153` |
+   | A | `@` | `185.199.109.153` |
+   | A | `@` | `185.199.110.153` |
+   | A | `@` | `185.199.111.153` |
+3. **Set the custom domain** in the repository: Settings → Pages → Custom domain → `www.dlccba.app`.
+   GitHub then redirects `dlccba.app` to `www.dlccba.app`. A "DNS check unsuccessful" warning is
+   expected while Cloudflare proxies the records.
+4. **Cloudflare SSL/TLS:** set the mode to **Full** and turn on **Always Use HTTPS** (Edge
+   Certificates). Do not use Flexible: it loops redirects with GitHub Pages. Once GitHub shows
+   "Enforce HTTPS" as available for the domain, tick it and switch Cloudflare to **Full (strict)**.
+   If GitHub never issues its certificate, set the records to DNS only (grey cloud) until it does,
+   then turn the proxy back on.
+5. **Rebuild:** Actions → Frontend → Run workflow, so the site is built for the domain root.
+6. **Supabase:** Authentication → URL Configuration → Site URL → `https://www.dlccba.app`.
 
 New database changes go in a new file in `supabase/migrations/` (never edit one that has been
 applied); the workflow applies it on the next push to `main`.
