@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader, Section } from '../components/PageHeader'
 import { Button, Empty, Field, LoadState, Notice, TextArea } from '../components/ui'
-import { readableError } from '../lib/errors'
+import { CHECK_MESSAGES, readableError } from '../lib/errors'
 import { formatDate } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import type { SiteSettings, Thread } from '../lib/types'
@@ -26,12 +26,14 @@ function AskForm({ settings, onPosted }: { settings: SiteSettings | undefined; o
     e.preventDefault()
     const formEl = e.currentTarget
     const form = new FormData(formEl)
+    const title = String(form.get('title')).trim()
+    const content = String(form.get('content')).trim()
+    setPosted(false)
+    if (title.length < 3) return setError(CHECK_MESSAGES.threads_title_check)
+    if (!content) return setError(CHECK_MESSAGES.threads_content_check)
     setBusy(true)
     setError('')
-    setPosted(false)
-    const { error } = await supabase
-      .from('threads')
-      .insert({ title: String(form.get('title')).trim(), content: String(form.get('content')).trim() })
+    const { error } = await supabase.from('threads').insert({ title, content })
     setBusy(false)
     if (error) return setError(readableError(error))
     formEl.reset()

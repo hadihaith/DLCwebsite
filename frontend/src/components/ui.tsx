@@ -1,6 +1,7 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'light'
@@ -72,6 +73,28 @@ export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
   return (
     <FieldShell label={label} hint={hint}>
       {(id, describedBy) => <input id={id} aria-describedby={describedBy} className="field-input" {...props} />}
+    </FieldShell>
+  )
+}
+
+export function PasswordField({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <FieldShell label={label} hint={hint}>
+      {(id, describedBy) => (
+        <div className="relative">
+          <input id={id} aria-describedby={describedBy} className="field-input pr-11" {...props} type={visible ? 'text' : 'password'} />
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            aria-pressed={visible}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted hover:text-council"
+          >
+            {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        </div>
+      )}
     </FieldShell>
   )
 }

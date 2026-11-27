@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readdirSync, readFileSync } from 'node:fs'
+import { CHECK_MESSAGES, readableError } from '../../src/lib/errors.ts'
 
 const migrationsDir = new URL('../migrations/', import.meta.url)
 const migrations = readdirSync(migrationsDir)
@@ -181,6 +182,14 @@ r = await as('member', `select public.save_member_snapshot()`); check('member ca
 r = await as('member', 'delete from public.member_snapshots'); check('member cannot delete snapshots', r.affected === 0 || !!r.error, r)
 r = await as('president', 'delete from public.member_snapshots'); check('president deletes snapshots', r.affected === 1, r)
 r = await as('anon', 'select count(*)::int as n from public.member_snapshot_entries'); check('entries removed with snapshot', r.rows?.[0]?.n === 0, r)
+
+// Every check constraint needs a plain message in src/lib/errors.ts
+const constraints = (await db.query(`select conname from pg_constraint where contype = 'c' and connamespace = 'public'::regnamespace`)).rows.map((c) => c.conname)
+const unmapped = constraints.filter((c) => !CHECK_MESSAGES[c])
+check('every check constraint has a readable message', unmapped.length === 0, unmapped)
+await db.exec('update public.site_settings set allow_new_threads = true')
+r = await as('anon', `insert into public.threads (title, content) values ('Hi ', 'Question')`)
+check('short subject explained in plain words', readableError({ code: '23514', message: r.error }) === CHECK_MESSAGES.threads_title_check, r)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

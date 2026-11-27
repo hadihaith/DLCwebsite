@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../components/Modal'
 import { Section } from '../components/PageHeader'
 import { Button, Empty, LoadState, Notice, TextArea } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { readableError } from '../lib/errors'
+import { CHECK_MESSAGES, readableError } from '../lib/errors'
 import { formatDateTime } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import type { Thread, ThreadReply } from '../lib/types'
@@ -31,6 +31,7 @@ export default function ThreadDetail() {
     e.preventDefault()
     const formEl = e.currentTarget
     const content = String(new FormData(formEl).get('content')).trim()
+    if (!content) return setActionError(CHECK_MESSAGES.thread_replies_content_check)
     setBusy(true)
     setActionError('')
     const { error } = await supabase.from('thread_replies').insert({ thread_id: id, content })
