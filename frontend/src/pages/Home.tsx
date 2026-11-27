@@ -3,9 +3,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { Modal } from '../components/Modal'
 import { SocialLinks } from '../components/SocialLinks'
-import { LinkButton } from '../components/ui'
+import { LinkButton, LoadState } from '../components/ui'
 import { MEMBERSHIP_RULES } from '../lib/council'
-import { ACADEMIC_CALENDAR, ACADEMIC_YEAR } from '../data/academicCalendar'
+import { academicYear } from '../lib/format'
+import { supabase } from '../lib/supabase'
+import { unwrap, useAsync } from '../lib/useAsync'
 import { ABOUT, FAQ, GOALS, TIMELINE_PDF } from '../data/council'
 import { asset } from '../lib/assets'
 
@@ -143,34 +145,77 @@ function Goals() {
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-function AcademicCalendar() {
+type Term = 'fall' | 'spring' | 'summer'
+
+interface CalendarItem {
+  term: Term
+  position: number
+  title: string
+  starts_on: string
+  ends_on: string | null
+}
+
+interface CalendarYear {
+  start_year: number
+  is_current: boolean
+  academic_calendar_items: CalendarItem[]
+}
+
+const TERMS: { key: Term; label: string }[] = [
+  { key: 'fall', label: 'Fall' },
+  { key: 'spring', label: 'Spring' },
+  { key: 'summer', label: 'Summer' },
+]
+
+// The semester holding the next date still to come, or the first one.
+function openingTerm(items: CalendarItem[], today: string): Term {
+  const upcoming = items.filter((i) => (i.ends_on ?? i.starts_on) >= today).sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+  return upcoming[0]?.term ?? items[0]?.term ?? 'fall'
+}
+
+function CalendarView({ years }: { years: CalendarYear[] }) {
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
-  const initial = Math.max(
-    0,
-    ACADEMIC_CALENDAR.findIndex((t) => t.items.some((i) => (i.to ?? i.from) >= today)),
-  )
-  const [active, setActive] = useState(initial)
-  const term = ACADEMIC_CALENDAR[active]
-  const next = term.items.find((i) => (i.to ?? i.from) >= today)
+  const [year, setYear] = useState(() => (years.find((y) => y.is_current) ?? years[years.length - 1]).start_year)
+  const items = [...(years.find((y) => y.start_year === year)?.academic_calendar_items ?? [])].sort((a, b) => a.position - b.position)
+  const [term, setTerm] = useState<Term>(() => openingTerm(items, today))
+  const terms = TERMS.filter((t) => items.some((i) => i.term === t.key))
+  const shown = items.filter((i) => i.term === term)
+  const next = shown.find((i) => (i.ends_on ?? i.starts_on) >= today)
+
+  function pickYear(value: number) {
+    setYear(value)
+    setTerm(openingTerm(years.find((y) => y.start_year === value)?.academic_calendar_items ?? [], today))
+  }
 
   return (
-    <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h2 className="text-4xl text-council sm:text-title">Academic calendar</h2>
-          <p className="mt-2 text-muted">Kuwait University, {ACADEMIC_YEAR}</p>
-        </div>
+    <>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <label className="inline-flex items-center gap-3">
+          <span className="text-sm text-muted">Academic year</span>
+          <select
+            value={year}
+            onChange={(e) => pickYear(Number(e.target.value))}
+            className="rounded-md border border-council/20 bg-white px-3 py-2 font-display text-lg text-council focus:border-council focus:outline-none"
+          >
+            {years.map((y) => (
+              <option key={y.start_year} value={y.start_year}>
+                {academicYear(y.start_year)}
+                {y.is_current ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
         <div role="tablist" aria-label="Semester" className="flex rounded-full border border-council/20 p-1">
-          {ACADEMIC_CALENDAR.map((t, i) => (
+          {terms.map((t) => (
             <button
-              key={t.name}
+              key={t.key}
               role="tab"
-              aria-selected={i === active}
-              onClick={() => setActive(i)}
-              className={`relative rounded-full px-5 py-2 text-sm transition-colors ${i === active ? 'text-white' : 'text-council hover:bg-council-soft'}`}
+              aria-selected={t.key === term}
+              onClick={() => setTerm(t.key)}
+              className={`relative rounded-full px-5 py-2 text-sm transition-colors ${t.key === term ? 'text-white' : 'text-council hover:bg-council-soft'}`}
             >
-              {i === active && <motion.span layoutId="term-pill" className="absolute inset-0 rounded-full bg-council" />}
-              <span className="relative">{t.name}</span>
+              {t.key === term && <motion.span layoutId="term-pill" className="absolute inset-0 rounded-full bg-council" />}
+              <span className="relative">{t.label}</span>
             </button>
           ))}
         </div>
@@ -178,22 +223,22 @@ function AcademicCalendar() {
 
       <AnimatePresence mode="wait">
         <motion.ol
-          key={term.name}
+          key={`${year}-${term}`}
           role="tabpanel"
           initial={{ opacity: 0, x: 16 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -16 }}
           transition={{ duration: 0.25 }}
-          className="mt-10 divide-y divide-ink/10 border-y border-ink/10"
+          className="mt-8 divide-y divide-ink/10 border-y border-ink/10"
         >
-          {term.items.map((item) => {
+          {shown.map((item) => {
             const isNext = item === next
-            const isPast = (item.to ?? item.from) < today
+            const isPast = (item.ends_on ?? item.starts_on) < today
             return (
-              <li key={item.title + item.from} className={`grid gap-1 py-4 sm:grid-cols-[13rem_1fr] sm:gap-8 ${isPast ? 'text-muted' : ''}`}>
+              <li key={item.position} className={`grid gap-1 py-4 sm:grid-cols-[13rem_1fr] sm:gap-8 ${isPast ? 'text-muted' : ''}`}>
                 <span className={`font-display text-lg ${isNext ? 'text-council' : ''}`}>
-                  {dayMonth.format(new Date(item.from))}
-                  {item.to && ` – ${dayMonth.format(new Date(item.to))}`}
+                  {dayMonth.format(new Date(item.starts_on))}
+                  {item.ends_on && ` – ${dayMonth.format(new Date(item.ends_on))}`}
                 </span>
                 <span className="flex items-center gap-3">
                   {item.title}
@@ -204,6 +249,29 @@ function AcademicCalendar() {
           })}
         </motion.ol>
       </AnimatePresence>
+    </>
+  )
+}
+
+function AcademicCalendar() {
+  const { data, error, loading } = useAsync(
+    () =>
+      unwrap(
+        supabase
+          .from('academic_years')
+          .select('start_year, is_current, academic_calendar_items(term, position, title, starts_on, ends_on)')
+          .order('start_year'),
+      ) as Promise<CalendarYear[]>,
+    [],
+  )
+
+  return (
+    <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+      <h2 className="text-4xl text-council sm:text-title">Academic calendar</h2>
+      <p className="mt-2 text-muted">Kuwait University dates for each semester.</p>
+      <LoadState loading={loading} error={error}>
+        {data && data.length > 0 && <CalendarView years={data} />}
+      </LoadState>
     </section>
   )
 }

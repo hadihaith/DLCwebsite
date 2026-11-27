@@ -169,19 +169,29 @@ snaps = (await db.query('select * from public.member_snapshots')).rows
 check('snapshot planned inside the last two weeks', snaps.length === 1 && snaps[0].taken_at === null && new Date(snaps[0].planned_at) >= new Date('2027-01-01T00:00:00+03:00') && new Date(snaps[0].planned_at) <= new Date('2027-01-10T23:59:00+03:00'), snaps)
 r = await as('anon', 'select * from public.member_snapshots'); check('planned snapshot hidden from the public', r.rows?.length === 0, r)
 r = await as('member', 'select * from public.member_snapshots'); check('council sees planned snapshot', r.rows?.length === 1, r)
-await db.exec(`select public.take_planned_member_snapshot('2027-01-10T23:00:00+03:00')`)
+// The planned time is random but never after the semester ends (10 January, 23:59 Kuwait time).
+await db.exec(`select public.take_planned_member_snapshot('2027-01-10T23:59:00+03:00')`)
 const entries = (await db.query('select * from public.member_snapshot_entries')).rows
 const active = (await db.query('select count(*)::int as n from public.profiles where is_member')).rows[0].n
 check('snapshot saved before the end with active members only', entries.length === active && Object.keys(entries[0]).sort().join() === 'first_name,last_name,role,snapshot_id', entries)
 r = await as('anon', 'select s.semester, s.start_year, e.first_name, e.role from public.member_snapshots s join public.member_snapshot_entries e on e.snapshot_id = s.id'); check('public reads saved snapshot', r.rows?.length === active, r)
 await db.exec(`update public.profiles set first_name = 'Renamed' where id = '${ids.member}'`)
-await db.exec(`select public.take_planned_member_snapshot('2027-01-10T23:30:00+03:00')`)
+await db.exec(`select public.take_planned_member_snapshot('2027-01-10T23:59:30+03:00')`)
 r = await as('anon', `select count(*)::int as n from public.member_snapshot_entries where first_name = 'Renamed'`); check('saved snapshot is not overwritten by the hourly job', r.rows?.[0]?.n === 0, r)
 r = await as('anon', `select public.take_planned_member_snapshot()`); check('public cannot trigger the job', !!r.error, r)
 r = await as('member', `select public.save_member_snapshot()`); check('member cannot save a snapshot', !!r.error, r)
 r = await as('member', 'delete from public.member_snapshots'); check('member cannot delete snapshots', r.affected === 0 || !!r.error, r)
 r = await as('president', 'delete from public.member_snapshots'); check('president deletes snapshots', r.affected === 1, r)
 r = await as('anon', 'select count(*)::int as n from public.member_snapshot_entries'); check('entries removed with snapshot', r.rows?.[0]?.n === 0, r)
+
+// Academic calendar
+r = await as('anon', `select y.start_year, count(i.id)::int as dates from public.academic_years y left join public.academic_calendar_items i on i.start_year = y.start_year group by y.start_year order by 1`)
+check('public reads three calendar years', r.rows?.map((x) => `${x.start_year}:${x.dates}`).join() === '2025:29,2026:29,2027:29', r)
+r = await as('anon', `select start_year from public.academic_years where is_current`); check('2025/2026 is the current year', r.rows?.[0]?.start_year === 2025, r)
+r = await as('anon', `insert into public.academic_calendar_items (start_year, term, title, starts_on) values (2025, 'fall', 'x y', '2025-09-01')`); check('public cannot add calendar dates', !!r.error, r)
+r = await as('member', `update public.academic_years set is_current = (start_year = 2026)`); check('member cannot change the current year', r.affected === 0 || !!r.error, r)
+r = await as('president', `update public.academic_years set is_current = true where start_year = 2026`); check('only one year can be current', !!r.error, r)
+r = await as('president', `update public.academic_years set is_current = (start_year = 2026)`); check('officer switches the current year', !r.error && r.affected === 3, r)
 
 // Every check constraint needs a plain message in src/lib/errors.ts
 const constraints = (await db.query(`select conname from pg_constraint where contype = 'c' and connamespace = 'public'::regnamespace`)).rows.map((c) => c.conname)

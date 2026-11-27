@@ -145,5 +145,9 @@ send every path to `index.html`. Set the two `VITE_` variables and build with `n
   dates (10 January and 30 May) are in `public.semester_at` in
   `supabase/migrations/20261127000400_member_snapshots.sql`; change them with a new migration if
   the university calendar moves.
-- Academic calendar: `src/data/academicCalendar.ts` (currently 2025/2026).
+- Academic calendar: stored in the `academic_years` and `academic_calendar_items` tables (2025/2026
+  to 2027/2028 so far, from do.ku.edu.kw/academic-calendar-0). Add a new year with a migration like
+  `supabase/migrations/20261128000000_academic_calendar.sql`. The year marked `is_current` opens
+  first on the home page; to move it on, run
+  `update public.academic_years set is_current = (start_year = 2026);` in the SQL editor.
 - Student guides: `src/data/studentGuides.ts` (Google Drive file IDs per year).

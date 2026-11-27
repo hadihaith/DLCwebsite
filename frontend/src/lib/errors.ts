@@ -32,6 +32,10 @@ export const CHECK_MESSAGES: Record<string, string> = {
   dean_lists_year_check: 'Choose an academic year between 1990 and 2100.',
   member_snapshots_semester_check: 'Choose fall or spring.',
   member_snapshots_start_year_check: 'Choose an academic year between 1990 and 2100.',
+  academic_years_start_year_check: 'Choose an academic year between 1990 and 2100.',
+  academic_calendar_items_term_check: 'Choose fall, spring or summer.',
+  academic_calendar_items_title_check: 'Describe the date in 2 to 200 characters.',
+  academic_calendar_items_dates: 'The end date must be on or after the start date.',
 }
 
 export function readableError(error: unknown, duplicateMessage?: string): string {
