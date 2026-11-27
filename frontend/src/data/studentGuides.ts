@@ -37,5 +37,6 @@ export const STUDENT_GUIDES: Record<string, StudentGuide[]> = {
   ],
 }
 
-export const driveViewUrl = (id: string) => `https://drive.google.com/file/d/${id}/view`
+// Drive's direct download link: the file downloads without leaving the page.
+export const driveDownloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${id}`
 export const drivePreviewUrl = (id: string) => `https://drive.google.com/file/d/${id}/preview`

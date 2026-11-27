@@ -1,10 +1,10 @@
-import { ExternalLink, Eye } from 'lucide-react'
+import { Download, Eye } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Modal } from '../components/Modal'
 import { PageHeader, Section } from '../components/PageHeader'
-import { drivePreviewUrl, driveViewUrl, STUDENT_GUIDES, type StudentGuide as Guide } from '../data/studentGuides'
+import { driveDownloadUrl, drivePreviewUrl, STUDENT_GUIDES, type StudentGuide as Guide } from '../data/studentGuides'
 
 const YEARS = Object.keys(STUDENT_GUIDES).sort().reverse()
 
@@ -58,12 +58,10 @@ export default function StudentGuide() {
                     <Eye className="size-4" /> View
                   </button>
                   <a
-                    href={driveViewUrl(guide.driveId)}
-                    target="_blank"
-                    rel="noreferrer"
+                    href={driveDownloadUrl(guide.driveId)}
                     className="inline-flex items-center gap-2 rounded-md border border-council/30 px-4 py-2 text-sm text-council hover:bg-council-soft"
                   >
-                    <ExternalLink className="size-4" /> Open in Drive
+                    <Download className="size-4" /> Download
                   </a>
                 </div>
               </li>
